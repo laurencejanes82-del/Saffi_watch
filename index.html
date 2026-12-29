@@ -363,6 +363,22 @@
   .status-bar.connected { color: var(--teal); }
   .status-bar.error { color: var(--coral); }
 
+  .phone-user {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-muted);
+    padding: 0 1rem 1.5rem;
+  }
+  .phone-user button {
+    font: inherit;
+    font-weight: 500;
+    color: var(--teal);
+    background: none;
+    border: none;
+    padding: 8px;
+    cursor: pointer;
+  }
+
   /* ---- Instruction card ---- */
   .info-card {
     background: var(--warm);
@@ -413,6 +429,18 @@
 
 <div class="status-bar" id="status-bar">Connecting…</div>
 
+<div class="phone-user" id="family-bar" style="display:none">
+  Family code: <strong id="family-code"></strong><br>
+  <button id="btn-share">Share code</button>
+  <button id="btn-switch">Switch family</button>
+</div>
+
+<!-- Android app only: whose phone this is, for notifications -->
+<div class="phone-user" id="phone-user" style="display:none">
+  <span id="phone-user-text"></span>
+  <button id="btn-change-user">Change</button>
+</div>
+
 <!-- Kid claim modal -->
 <div class="modal-backdrop" id="modal">
   <div class="modal">
@@ -420,9 +448,37 @@
     <div class="modal-sub" id="modal-sub">Enter your name to say you'll look after the cat</div>
     <input class="modal-input" id="modal-input" type="text" placeholder="Your name" maxlength="30" />
     <div class="modal-actions">
-      <button class="btn btn-ghost" id="btn-cancel">Cancel</button>
+      <button class="btn btn-ghost" id="btn-cancel" data-cancel>Cancel</button>
       <button class="btn btn-danger" id="btn-unclaim" style="display:none">Remove claim</button>
       <button class="btn btn-primary" id="btn-claim">Claim day</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create or join a family -->
+<div class="modal-backdrop" id="family-modal">
+  <div class="modal">
+    <div class="modal-title">Your family's calendar</div>
+    <div class="modal-sub" id="family-sub"></div>
+    <input class="modal-input" id="family-input" type="text" placeholder="Family code" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-family-cancel" data-cancel>Cancel</button>
+      <button class="btn btn-ghost" id="btn-family-create">New family</button>
+      <button class="btn btn-primary" id="btn-family-join">Join</button>
+    </div>
+  </div>
+</div>
+
+<!-- Android app only: who is using this phone -->
+<div class="modal-backdrop" id="who-modal">
+  <div class="modal">
+    <div class="modal-title">Who's using this phone?</div>
+    <div class="modal-sub">So Saffi Watch can remind you on your days. Kids: use the same name you claim days with.</div>
+    <input class="modal-input" id="who-input" type="text" placeholder="Your name" maxlength="30" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-who-cancel" data-cancel>Not now</button>
+      <button class="btn btn-ghost" id="btn-who-mum">I'm Mum</button>
+      <button class="btn btn-primary" id="btn-who-save">Save name</button>
     </div>
   </div>
 </div>
@@ -430,7 +486,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getDatabase, ref, onValue, get, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
   // ── PASTE YOUR FIREBASE CONFIG HERE ──────────────────────────────────────
 const firebaseConfig = {
@@ -448,6 +504,9 @@ const firebaseConfig = {
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
 
+  // Provided by the Android app; undefined on the website
+  const phone = window.SaffiApp;
+
   // State
   let mode = 'mum';
   let year = new Date().getFullYear();
@@ -460,16 +519,102 @@ const firebaseConfig = {
   const todayM = new Date().getMonth();
   const todayD = new Date().getDate();
 
-  // Listen to Firebase
-  const dataRef = ref(db, 'calendar');
-  onValue(dataRef, snap => {
-    dbConnected = true;
-    calData = snap.val() || {};
+  // ---- Family: each one has its own calendar, reached only with its code ----
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
+  const CODE_LENGTH = 12;
+  let family = (phone ? phone.getFamily() : localStorage.getItem('family')) || '';
+  let stopListening = null;
+
+  const dayRef = key => ref(db, `families/${family}/calendar/${key}`);
+  const createdRef = code => ref(db, `families/${code}/created`);
+  const prettyCode = code => code.match(/.{4}/g).join('-');
+
+  function listenToFamily() {
+    if (stopListening) stopListening();
+    dbConnected = false;
+    calData = {};
     renderGrid();
-    setStatus('connected', 'Live ✓');
-  }, err => {
-    setStatus('error', 'Connection error — check your config');
-  });
+    setStatus('', 'Connecting…');
+    document.getElementById('family-code').textContent = prettyCode(family);
+    document.getElementById('family-bar').style.display = '';
+    stopListening = onValue(ref(db, `families/${family}/calendar`), snap => {
+      dbConnected = true;
+      calData = snap.val() || {};
+      renderGrid();
+      setStatus('connected', 'Live ✓');
+    }, err => {
+      dbConnected = false;
+      setStatus('error', 'Could not open the calendar');
+    });
+  }
+
+  function familyMessage(msg) {
+    document.getElementById('family-sub').textContent = msg;
+  }
+
+  function openFamily() {
+    familyMessage('Enter the code from someone in your family, or start a new family and share its code.');
+    document.getElementById('family-input').value = '';
+    document.getElementById('btn-family-cancel').hidden = !family;
+    document.getElementById('family-modal').classList.add('open');
+  }
+
+  function closeFamily() {
+    document.getElementById('family-modal').classList.remove('open');
+  }
+
+  function useFamily(code) {
+    family = code;
+    if (phone) phone.setFamily(code); else localStorage.setItem('family', code);
+    closeFamily();
+    listenToFamily();
+    if (phone && !phone.getName()) openWho();
+  }
+
+  // Runs a create/join step with the buttons disabled, giving up if there's no connection
+  async function familyStep(step) {
+    const buttons = document.querySelectorAll('#family-modal button');
+    buttons.forEach(b => b.disabled = true);
+    familyMessage('One moment…');
+    try {
+      const timeout = new Promise((_, fail) => setTimeout(fail, 10000));
+      await Promise.race([step(), timeout]);
+    } catch {
+      familyMessage("That didn't work. Check your internet connection and try again.");
+    }
+    buttons.forEach(b => b.disabled = false);
+  }
+
+  function createFamily() {
+    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
+    const code = Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+    familyStep(() => set(createdRef(code), true).then(() => useFamily(code)));
+  }
+
+  function joinFamily() {
+    const code = document.getElementById('family-input').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== CODE_LENGTH) {
+      familyMessage(`A family code has ${CODE_LENGTH} letters and numbers, like ABCD-EFGH-JKLM.`);
+      return;
+    }
+    familyStep(async () => {
+      const found = await get(createdRef(code));
+      if (found.exists()) useFamily(code);
+      else familyMessage("There's no family with that code. Check it and try again.");
+    });
+  }
+
+  async function shareFamily() {
+    const text = `Join our Saffi Watch calendar with this family code: ${prettyCode(family)}`;
+    if (phone) phone.share(text);
+    else if (navigator.share) navigator.share({ text }).catch(() => {});
+    else {
+      await navigator.clipboard.writeText(text);
+      const button = document.getElementById('btn-share');
+      button.textContent = 'Copied ✓';
+      setTimeout(() => button.textContent = 'Share code', 2000);
+    }
+  }
 
   function dateKey(y, m, d) {
     return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
@@ -550,9 +695,9 @@ const firebaseConfig = {
     }
     if (mode === 'mum') {
       if (dayData.needed) {
-        remove(ref(db, `calendar/${key}`));
+        remove(dayRef(key));
       } else {
-        set(ref(db, `calendar/${key}`), { needed: true });
+        set(dayRef(key), { needed: true });
       }
     } else {
       if (!dayData.needed) {
@@ -571,7 +716,7 @@ const firebaseConfig = {
     document.getElementById('modal-sub').textContent = dayData.claimer
       ? `Currently claimed by ${dayData.claimer}. Update or remove?`
       : "Enter your name to say you'll look after the cat.";
-    document.getElementById('modal-input').value = dayData.claimer || '';
+    document.getElementById('modal-input').value = dayData.claimer || (phone && !phone.isMum() ? phone.getName() : '');
     document.getElementById('btn-unclaim').style.display = dayData.claimer ? '' : 'none';
     document.getElementById('btn-claim').textContent = dayData.claimer ? 'Update' : 'Claim day';
     document.getElementById('modal').classList.add('open');
@@ -586,13 +731,13 @@ const firebaseConfig = {
   function claimDay() {
     const name = document.getElementById('modal-input').value.trim();
     if (!name || !pendingDay) return;
-    set(ref(db, `calendar/${pendingDay.key}`), { needed: true, claimer: name });
+    set(dayRef(pendingDay.key), { needed: true, claimer: name });
     closeModal();
   }
 
   function unclaimDay() {
     if (!pendingDay) return;
-    set(ref(db, `calendar/${pendingDay.key}`), { needed: true });
+    set(dayRef(pendingDay.key), { needed: true });
     closeModal();
   }
 
@@ -640,8 +785,57 @@ const firebaseConfig = {
     if (e.key === 'Escape') closeModal();
   });
 
-  // Initial view
-  setMode('mum');
+  // ---- Android app only: whose phone this is ----
+  function showPhoneUser() {
+    const name = phone.getName();
+    document.getElementById('phone-user-text').textContent =
+      name ? `This is ${name}'s phone` : 'Notifications need your name';
+    document.getElementById('btn-change-user').textContent = name ? 'Change' : 'Add name';
+    document.getElementById('phone-user').style.display = '';
+  }
+
+  function openWho() {
+    document.getElementById('who-input').value = phone.isMum() ? '' : phone.getName();
+    document.getElementById('who-modal').classList.add('open');
+  }
+
+  function closeWho() {
+    document.getElementById('who-modal').classList.remove('open');
+  }
+
+  function saveWho(name, isMum) {
+    if (!name) return;
+    phone.setUser(name, isMum);
+    closeWho();
+    showPhoneUser();
+    setMode(isMum ? 'mum' : 'kids');
+  }
+
+  if (phone) {
+    const saveName = () => saveWho(document.getElementById('who-input').value.trim(), false);
+    document.getElementById('btn-change-user').addEventListener('click', openWho);
+    document.getElementById('btn-who-cancel').addEventListener('click', closeWho);
+    document.getElementById('btn-who-mum').addEventListener('click', () => saveWho('Mum', true));
+    document.getElementById('btn-who-save').addEventListener('click', saveName);
+    document.getElementById('who-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') saveName();
+    });
+    showPhoneUser();
+    if (family && !phone.getName()) openWho();
+  }
+
+  document.getElementById('btn-share').addEventListener('click', shareFamily);
+  document.getElementById('btn-switch').addEventListener('click', openFamily);
+  document.getElementById('btn-family-cancel').addEventListener('click', closeFamily);
+  document.getElementById('btn-family-create').addEventListener('click', createFamily);
+  document.getElementById('btn-family-join').addEventListener('click', joinFamily);
+  document.getElementById('family-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') joinFamily();
+  });
+  if (family) listenToFamily(); else openFamily();
+
+  // Initial view: on a kid's phone, start in Kids mode
+  setMode(phone && phone.getName() && !phone.isMum() ? 'kids' : 'mum');
 </script>
 
 </body>
