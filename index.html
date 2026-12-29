@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF8F0">
+<title>Saffi Watch 🐱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #FFF8F0;
+    --warm: #FFF0DC;
+    --amber: #E8891A;
+    --amber-light: #FDE9C4;
+    --amber-dark: #B05E00;
+    --teal: #1A7A6E;
+    --teal-light: #D0F0EB;
+    --teal-dark: #0F5046;
+    --coral: #E85A3A;
+    --coral-light: #FDDDD7;
+    --ink: #1C1208;
+    --ink-muted: #6B5B3E;
+    --ink-faint: #C8B89A;
+    --border: #EAD9C0;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* ---- Header ---- */
+  header {
+    background: var(--cream);
+    border-bottom: 1.5px solid var(--border);
+    padding: 1rem 1.25rem 0.875rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.875rem;
+  }
+
+  .app-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+
+  .app-title span { color: var(--amber); }
+
+  .mode-toggle {
+    display: flex;
+    background: var(--warm);
+    border: 1.5px solid var(--border);
+    border-radius: 100px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .mode-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 100px;
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+
+  .mode-btn.active {
+    background: white;
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+  }
+
+  /* ---- Month nav ---- */
+  .month-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .month-label {
+    font-family: 'Fraunces', serif;
+    font-size: 1rem;
+    font-weight: 400;
+    flex: 1;
+  }
+
+  .month-count {
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: var(--amber-light);
+    color: var(--amber-dark);
+    padding: 3px 9px;
+    border-radius: 100px;
+    font-weight: 500;
+  }
+
+  .nav-arrow {
+    width: 32px; height: 32px;
+    border: 1.5px solid var(--border);
+    border-radius: 50%;
+    background: white;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .nav-arrow:hover { background: var(--warm); }
+  .nav-arrow:active { transform: scale(0.93); }
+
+  /* ---- Calendar grid ---- */
+  .cal-wrap { padding: 1rem 1rem 2rem; max-width: 500px; margin: 0 auto; }
+
+  .day-labels {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 6px;
+  }
+
+  .day-label {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-faint);
+    padding: 4px 0;
+    letter-spacing: 0.05em;
+  }
+
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+
+  .day-cell {
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .day-cell.empty { cursor: default; pointer-events: none; }
+
+  .day-cell.past { opacity: 0.4; pointer-events: none; }
+
+  .day-cell:not(.empty):not(.past):hover {
+    border-color: var(--border);
+    background: var(--warm);
+  }
+
+  .day-cell:not(.empty):not(.past):active { transform: scale(0.90); }
+
+  .day-num {
+    font-family: 'Fraunces', serif;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .day-cell.today .day-num {
+    background: var(--ink);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.875rem;
+  }
+
+  /* State: mum marked as needed */
+  .day-cell.needed {
+    background: var(--amber-light);
+    border-color: #F0C070;
+  }
+  .day-cell.needed .day-num { color: var(--amber-dark); }
+
+  /* State: claimed by a kid */
+  .day-cell.claimed {
+    background: var(--teal-light);
+    border-color: #7FD4C8;
+  }
+  .day-cell.claimed .day-num { color: var(--teal-dark); }
+
+  .day-paw {
+    font-size: 11px;
+    margin-top: 1px;
+    line-height: 1;
+  }
+
+  .day-claimer {
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--teal-dark);
+    margin-top: 1px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+    line-height: 1;
+  }
+
+  /* ---- Legend ---- */
+  .legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .legend-dot {
+    width: 14px; height: 14px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  /* ---- Modal / name prompt ---- */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(28,18,8,0.45);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: white;
+    border-radius: 20px 20px 0 0;
+    padding: 1.5rem 1.5rem 2.5rem;
+    width: 100%;
+    max-width: 500px;
+    animation: slideUp 0.22s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(60px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  .modal-sub {
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-bottom: 1.25rem;
+  }
+
+  .modal-input {
+    width: 100%;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    padding: 0.75rem 1rem;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--cream);
+    color: var(--ink);
+    outline: none;
+    margin-bottom: 0.875rem;
+  }
+
+  .modal-input:focus { border-color: var(--teal); }
+
+  .modal-actions { display: flex; gap: 8px; }
+
+  .btn {
+    flex: 1;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 0.75rem;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--teal);
+    color: white;
+    border-color: var(--teal);
+  }
+  .btn-primary:hover { background: var(--teal-dark); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-muted);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { background: var(--warm); }
+
+  /* Unclaim option */
+  .btn-danger {
+    background: var(--coral-light);
+    color: var(--coral);
+    border-color: #F5B5A5;
+    font-size: 13px;
+    flex: none;
+    padding: 0.75rem 1rem;
+  }
+  .btn-danger:hover { background: #FBCDC5; }
+
+  /* ---- Status / connection ---- */
+  .status-bar {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-faint);
+    padding: 0.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  .status-bar.connected { color: var(--teal); }
+  .status-bar.error { color: var(--coral); }
+
+  /* ---- Instruction card ---- */
+  .info-card {
+    background: var(--warm);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.875rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 13px;
+    color: var(--ink-muted);
+    line-height: 1.5;
+  }
+  .info-card strong { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="app-title">Saffi<span> Watch</span> 🐱</div>
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="btn-mum">Mum</button>
+      <button class="mode-btn" id="btn-kids">Kids</button>
+    </div>
+  </div>
+  <div class="month-nav">
+    <button class="nav-arrow" id="btn-prev">&#8592;</button>
+    <div class="month-label" id="month-label">April 2026</div>
+    <div class="month-count" id="month-count">0 days</div>
+    <button class="nav-arrow" id="btn-next">&#8594;</button>
+  </div>
+</header>
+
+<div class="cal-wrap">
+  <div id="info-card" class="info-card" style="display:none;"></div>
+  <div class="day-labels">
+    <div class="day-label">Mo</div><div class="day-label">Tu</div><div class="day-label">We</div>
+    <div class="day-label">Th</div><div class="day-label">Fr</div>
+    <div class="day-label" style="color:var(--coral)">Sa</div>
+    <div class="day-label" style="color:var(--coral)">Su</div>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--amber-light);border:1.5px solid #F0C070;"></div>Care needed</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--teal-light);border:1.5px solid #7FD4C8;"></div>Claimed</div>
+  </div>
+</div>
+
+<div class="status-bar" id="status-bar">Connecting…</div>
+
+<!-- Kid claim modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Claim this day?</div>
+    <div class="modal-sub" id="modal-sub">Enter your name to say you'll look after the cat</div>
+    <input class="modal-input" id="modal-input" type="text" placeholder="Your name" maxlength="30" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancel">Cancel</button>
+      <button class="btn btn-danger" id="btn-unclaim" style="display:none">Remove claim</button>
+      <button class="btn btn-primary" id="btn-claim">Claim day</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ── PASTE YOUR FIREBASE CONFIG HERE ──────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyDGII1i3Jur0qtv131gZ3ngXYT5BMExYAw",
+  authDomain: "saffi-watch.firebaseapp.com",
+  databaseURL: "https://saffi-watch-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "saffi-watch",
+  storageBucket: "saffi-watch.firebasestorage.app",
+  messagingSenderId: "444711910708",
+  appId: "1:444711910708:web:bf4ab35063c0c0ddedb961"
+};
+
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // State
+  let mode = 'mum';
+  let year = new Date().getFullYear();
+  let month = new Date().getMonth();
+  let calData = {};
+  let pendingDay = null;
+  let dbConnected = false;
+
+  const todayY = new Date().getFullYear();
+  const todayM = new Date().getMonth();
+  const todayD = new Date().getDate();
+
+  // Listen to Firebase
+  const dataRef = ref(db, 'calendar');
+  onValue(dataRef, snap => {
+    dbConnected = true;
+    calData = snap.val() || {};
+    renderGrid();
+    setStatus('connected', 'Live ✓');
+  }, err => {
+    setStatus('error', 'Connection error — check your config');
+  });
+
+  function dateKey(y, m, d) {
+    return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('cal-grid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1).getDay(); // 0=Sun
+    const startOffset = (firstDay === 0) ? 6 : firstDay - 1; // Monday first
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    // Month label & count
+    document.getElementById('month-label').textContent =
+      new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+    let neededCount = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = dateKey(year, month, d);
+      if (calData[key]?.needed && !calData[key]?.claimer) neededCount++;
+    }
+    document.getElementById('month-count').textContent =
+      neededCount === 0 ? 'All covered' : `${neededCount} uncovered`;
+
+    // Empty cells
+    for (let i = 0; i < startOffset; i++) {
+      const el = document.createElement('div');
+      el.className = 'day-cell empty';
+      grid.appendChild(el);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = dateKey(year, month, d);
+      const dayData = calData[key] || {};
+      const isToday = (year === todayY && month === todayM && d === todayD);
+      const isPast = new Date(year, month, d) < new Date(todayY, todayM, todayD);
+
+      const cell = document.createElement('div');
+      let cls = 'day-cell';
+      if (isPast) cls += ' past';
+      if (isToday) cls += ' today';
+      if (dayData.needed && !dayData.claimer) cls += ' needed';
+      if (dayData.claimer) cls += ' claimed';
+      cell.className = cls;
+
+      const numEl = document.createElement('div');
+      numEl.className = 'day-num';
+      numEl.textContent = d;
+      cell.appendChild(numEl);
+
+      if (dayData.needed && !dayData.claimer) {
+        const paw = document.createElement('div');
+        paw.className = 'day-paw';
+        paw.textContent = '🐱';
+        cell.appendChild(paw);
+      }
+
+      if (dayData.claimer) {
+        const claimer = document.createElement('div');
+        claimer.className = 'day-claimer';
+        claimer.textContent = dayData.claimer;
+        cell.appendChild(claimer);
+      }
+
+      if (!isPast) {
+        cell.onclick = () => handleCellClick(d, key, calData[key] || {});
+      }
+
+      grid.appendChild(cell);
+    }
+  }
+
+  function handleCellClick(d, key, dayData) {
+    if (!dbConnected) {
+      setStatus('error', 'Not connected to Firebase yet — check your config');
+      return;
+    }
+    if (mode === 'mum') {
+      if (dayData.needed) {
+        remove(ref(db, `calendar/${key}`));
+      } else {
+        set(ref(db, `calendar/${key}`), { needed: true });
+      }
+    } else {
+      if (!dayData.needed) {
+        setStatus('error', 'Only 🐱 days can be claimed — switch to Mum mode to mark days first');
+        setTimeout(() => setStatus('connected', 'Live ✓'), 3000);
+        return;
+      }
+      pendingDay = { d, key, dayData };
+      openModal(d, dayData);
+    }
+  }
+
+  function openModal(d, dayData) {
+    const dateStr = new Date(year, month, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('modal-title').textContent = dayData.claimer ? `${dateStr}` : `Claim ${dateStr}?`;
+    document.getElementById('modal-sub').textContent = dayData.claimer
+      ? `Currently claimed by ${dayData.claimer}. Update or remove?`
+      : "Enter your name to say you'll look after the cat.";
+    document.getElementById('modal-input').value = dayData.claimer || '';
+    document.getElementById('btn-unclaim').style.display = dayData.claimer ? '' : 'none';
+    document.getElementById('btn-claim').textContent = dayData.claimer ? 'Update' : 'Claim day';
+    document.getElementById('modal').classList.add('open');
+    setTimeout(() => document.getElementById('modal-input').focus(), 100);
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+    pendingDay = null;
+  }
+
+  function claimDay() {
+    const name = document.getElementById('modal-input').value.trim();
+    if (!name || !pendingDay) return;
+    set(ref(db, `calendar/${pendingDay.key}`), { needed: true, claimer: name });
+    closeModal();
+  }
+
+  function unclaimDay() {
+    if (!pendingDay) return;
+    set(ref(db, `calendar/${pendingDay.key}`), { needed: true });
+    closeModal();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById('btn-mum').classList.toggle('active', m === 'mum');
+    document.getElementById('btn-kids').classList.toggle('active', m === 'kids');
+    const card = document.getElementById('info-card');
+    if (m === 'mum') {
+      card.innerHTML = '<strong>Mum\'s view:</strong> Tap any day to mark it as needing cat care. Tap again to unmark.';
+      card.style.display = '';
+    } else {
+      card.innerHTML = '<strong>Kids\' view:</strong> Tap an 🐱 day to claim it — enter your name to say you\'ll cover it.';
+      card.style.display = '';
+    }
+    renderGrid();
+  }
+
+  function changeMonth(dir) {
+    month += dir;
+    if (month < 0) { month = 11; year--; }
+    if (month > 11) { month = 0; year++; }
+    renderGrid();
+  }
+
+  function setStatus(cls, msg) {
+    const el = document.getElementById('status-bar');
+    el.className = `status-bar ${cls}`;
+    el.textContent = msg;
+  }
+
+  // Wire up all buttons
+  document.getElementById('btn-mum').addEventListener('click', () => setMode('mum'));
+  document.getElementById('btn-kids').addEventListener('click', () => setMode('kids'));
+  document.getElementById('btn-prev').addEventListener('click', () => changeMonth(-1));
+  document.getElementById('btn-next').addEventListener('click', () => changeMonth(1));
+  document.getElementById('btn-cancel').addEventListener('click', closeModal);
+  document.getElementById('btn-unclaim').addEventListener('click', unclaimDay);
+  document.getElementById('btn-claim').addEventListener('click', claimDay);
+  document.getElementById('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') closeModal();
+  });
+  document.getElementById('modal-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') claimDay();
+    if (e.key === 'Escape') closeModal();
+  });
+
+  // Initial view
+  setMode('mum');
+</script>
+
+</body>
+</html>
